@@ -1,0 +1,178 @@
+# Infrastructure du projet. Deux façons de l'utiliser :
+#
+# 1. Développement (par défaut) : seules les dépendances tournent dans Docker,
+#    les 8 applications Spring Boot sont lancées depuis l'IDE ou scripts/start-local.ps1.
+#      docker compose up -d
+#
+# 2. Tout dans Docker (profil "apps") : construire les jars puis les images.
+#      mvn -DskipTests package
+#      $env:PROMETHEUS_CONFIG="prometheus-docker.yml"; docker compose --profile apps up -d --build
+name: foyer-microservices
+
+x-spring-app: &spring-app
+  build:
+    context: .
+  restart: unless-stopped
+  depends_on:
+    - config-server
+
+x-spring-env: &spring-env
+  CONFIG_SERVER_URL: http://config-server:8888
+  EUREKA_URL: http://eureka-server:8761/eureka
+  EUREKA_PREFER_IP: "true"
+  DB_HOST: mysql
+  DB_PORT: "3306"
+  DB_USERNAME: root
+  DB_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
+  ZIPKIN_URL: http://zipkin:9411/api/v2/spans
+  AXON_SERVER: axonserver:8124
+
+services:
+  # ------------------------------------------------------------------ dépendances
+  mysql:
+    image: mysql:8.4
+    container_name: foyer-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
+    ports:
+      - "3307:3306" # 3307 sur le poste : 3306 est souvent pris par un MySQL installé sous Windows
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  axonserver:
+    image: axoniq/axonserver:2026.1.9-hardened
+    container_name: foyer-axonserver
+    user: "0:0" # l'image tourne en utilisateur 65532, qui ne peut pas écrire dans les volumes créés par Docker
+    environment:
+      AXONIQ_AXONSERVER_STANDALONE: "true" # crée le contexte "default" au premier démarrage
+      AXONIQ_AXONSERVER_DEVMODE_ENABLED: "true" # permet de vider l'event store depuis l'interface (développement)
+    ports:
+      - "8024:8024" # interface web
+      - "8124:8124" # connexion gRPC des applications
+    volumes:
+      - axon-data:/axonserver/data
+      - axon-events:/axonserver/events
+
+  zipkin:
+    image: openzipkin/zipkin-slim:3.6
+    container_name: foyer-zipkin
+    ports:
+      - "9411:9411"
+
+  prometheus:
+    image: prom/prometheus:v3.15.0
+    container_name: foyer-prometheus
+    ports:
+      - "9091:9090" # 9091 sur le poste : évite un éventuel autre Prometheus sur 9090
+    volumes:
+      - ./monitoring/prometheus/${PROMETHEUS_CONFIG:-prometheus.yml}:/etc/prometheus/prometheus.yml:ro
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  grafana:
+    image: grafana/grafana:13.2.3
+    container_name: foyer-grafana
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_AUTH_ANONYMOUS_ENABLED: "true" # consultation sans compte pendant la démonstration
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+    ports:
+      - "3001:3000" # 3001 sur le poste : évite un éventuel autre Grafana sur 3000
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on:
+      - prometheus
+
+  # ------------------------------------------------------------------ applications (profil "apps")
+  config-server:
+    <<: *spring-app
+    profiles: [apps]
+    build:
+      context: .
+      args:
+        MODULE: config-server
+    depends_on: []
+    ports:
+      - "8888:8888"
+
+  eureka-server:
+    <<: *spring-app
+    profiles: [apps]
+    build:
+      context: .
+      args:
+        MODULE: eureka-server
+    depends_on: []
+    environment:
+      EUREKA_HOSTNAME: eureka-server
+    ports:
+      - "8761:8761"
+
+  api-gateway:
+    <<: *spring-app
+    profiles: [apps]
+    build:
+      context: .
+      args:
+        MODULE: api-gateway
+    environment: *spring-env
+    ports:
+      - "8222:8222"
+
+  universite-service:
+    <<: *spring-app
+    profiles: [apps]
+    build:
+      context: .
+      args:
+        MODULE: universite-service
+    environment: *spring-env
+
+  foyer-service:
+    <<: *spring-app
+    profiles: [apps]
+    build:
+      context: .
+      args:
+        MODULE: foyer-service
+    environment: *spring-env
+
+  chambre-service:
+    <<: *spring-app
+    profiles: [apps]
+    build:
+      context: .
+      args:
+        MODULE: chambre-service
+    environment: *spring-env
+    deploy:
+      replicas: 2 # deux instances : la passerelle et reservation-service répartissent la charge
+
+  etudiant-service:
+    <<: *spring-app
+    profiles: [apps]
+    build:
+      context: .
+      args:
+        MODULE: etudiant-service
+    environment: *spring-env
+
+  reservation-service:
+    <<: *spring-app
+    profiles: [apps]
+    build:
+      context: .
+      args:
+        MODULE: reservation-service
+    environment: *spring-env
+
+volumes:
+  mysql-data:
+  axon-data:
+  axon-events:

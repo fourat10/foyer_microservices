@@ -1,0 +1,3 @@
+# Seuls les jars construits par Maven sont envoyés à Docker
+**
+!*/target/*.jar
