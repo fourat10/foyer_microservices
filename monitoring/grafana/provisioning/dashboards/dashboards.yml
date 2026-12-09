@@ -1,0 +1,9 @@
+apiVersion: 1
+
+providers:
+  - name: foyer-microservices
+    folder: Foyer microservices
+    type: file
+    disableDeletion: true
+    options:
+      path: /var/lib/grafana/dashboards

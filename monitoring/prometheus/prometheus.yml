@@ -1,0 +1,26 @@
+# Mode développement : les applications tournent sur le poste, Prometheus (dans Docker) les joint
+# par host.docker.internal. Chaque application expose ses métriques Micrometer sur /actuator/prometheus.
+global:
+  scrape_interval: 5s
+  evaluation_interval: 5s
+
+scrape_configs:
+  - job_name: foyer-microservices
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["host.docker.internal:8888"]
+        labels: { service: config-server }
+      - targets: ["host.docker.internal:8761"]
+        labels: { service: eureka-server }
+      - targets: ["host.docker.internal:8222"]
+        labels: { service: api-gateway }
+      - targets: ["host.docker.internal:8091"]
+        labels: { service: universite-service }
+      - targets: ["host.docker.internal:8092"]
+        labels: { service: foyer-service }
+      - targets: ["host.docker.internal:8093", "host.docker.internal:8094"]
+        labels: { service: chambre-service }
+      - targets: ["host.docker.internal:8095"]
+        labels: { service: etudiant-service }
+      - targets: ["host.docker.internal:8096"]
+        labels: { service: reservation-service }
