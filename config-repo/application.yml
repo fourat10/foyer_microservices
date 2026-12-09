@@ -1,0 +1,66 @@
+# Configuration commune à TOUS les microservices.
+# Le Config Server la fusionne avec <nom-du-service>.yml (qui l'emporte en cas de doublon).
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka}
+    registry-fetch-interval-seconds: 5 # liste des instances rafraîchie toutes les 5 s
+  instance:
+    hostname: ${EUREKA_INSTANCE_HOSTNAME:localhost}
+    prefer-ip-address: ${EUREKA_PREFER_IP:false} # true dans Docker : adresse IP du conteneur
+    instance-id: ${spring.application.name}:${HOSTNAME:local}:${server.port}
+    lease-renewal-interval-in-seconds: 5 # battement de cœur envoyé à Eureka
+    lease-expiration-duration-in-seconds: 15 # instance retirée après 15 s sans battement
+
+spring:
+  cloud:
+    loadbalancer:
+      cache:
+        ttl: 5s
+      retry:
+        enabled: false # les réessais sont faits par Resilience4j (@Retry), pas cachés dans le load balancer
+  datasource:
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:root}
+    hikari:
+      connection-timeout: 3000 # base injoignable : erreur 503 après 3 s au lieu de 30 s par défaut
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus,metrics,refresh,circuitbreakers,circuitbreakerevents,retries,retryevents,ratelimiters,ratelimiterevents
+  endpoint:
+    health:
+      show-details: always
+  health:
+    circuitbreakers:
+      enabled: true
+    ratelimiters:
+      enabled: true
+  metrics:
+    tags:
+      application: ${spring.application.name} # chaque métrique porte le nom du service (Grafana)
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true # permet de calculer la latence p95 dans Prometheus
+  tracing:
+    sampling:
+      probability: 1.0 # 100 % des requêtes tracées (démonstration)
+  zipkin:
+    tracing:
+      endpoint: ${ZIPKIN_URL:http://localhost:9411/api/v2/spans}
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+
+logging:
+  pattern:
+    # [service,traceId,spanId] dans chaque ligne de log : on retrouve la même requête dans tous les services
+    level: "%5p [${spring.application.name:},%X{traceId:-},%X{spanId:-}]"

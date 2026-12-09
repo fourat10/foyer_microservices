@@ -1,0 +1,25 @@
+server:
+  port: 8888
+
+spring:
+  application:
+    name: config-server
+  profiles:
+    active: native # les configurations sont lues dans un dossier (et non dans un dépôt Git)
+  cloud:
+    config:
+      server:
+        native:
+          # Par défaut : le dossier config-repo copié dans le jar au build.
+          # En développement : CONFIG_REPO_LOCATION=file:../config-repo/ pour modifier sans recompiler
+          # (puis POST /actuator/refresh sur le service concerné).
+          search-locations: ${CONFIG_REPO_LOCATION:classpath:/config-repo/}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  metrics:
+    tags:
+      application: ${spring.application.name}

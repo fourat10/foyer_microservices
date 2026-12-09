@@ -1,0 +1,13 @@
+# Seuls le nom et l'adresse du Config Server sont ici : le reste vient de config-repo/api-gateway.yml
+spring:
+  application:
+    name: api-gateway
+  config:
+    import: "configserver:${CONFIG_SERVER_URL:http://localhost:8888}"
+  cloud:
+    config:
+      fail-fast: true # pas de démarrage sans configuration...
+      retry: # ...mais on réessaie tant que le Config Server démarre
+        max-attempts: 30
+        initial-interval: 2000
+        max-interval: 5000

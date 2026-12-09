@@ -1,0 +1,69 @@
+server:
+  port: 8096
+
+spring:
+  datasource:
+    # Vue de lecture (CQRS) et positions des processeurs d'événements Axon ; les événements sont dans Axon Server
+    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3307}/reservation_db?createDatabaseIfNotExist=true&serverTimezone=UTC
+  cloud:
+    openfeign:
+      client:
+        config:
+          default:
+            connect-timeout: 2000 # ms : service arrêté ou mauvaise adresse détectés vite
+            read-timeout: 5000 # ms : au-delà de 5 s de latence, l'appel échoue (défaillance de temps de réponse)
+
+axon:
+  axonserver:
+    servers: ${AXON_SERVER:localhost:8124}
+  serializer: # JSON (Jackson) pour les commandes, les événements et les requêtes
+    general: jackson
+    events: jackson
+    messages: jackson
+
+# ---------------------------------------------------------------------------------------------
+# Résilience (Resilience4j) : appels vers chambre-service et etudiant-service, et API de réservation
+# ---------------------------------------------------------------------------------------------
+resilience4j:
+  retry:
+    configs:
+      default:
+        # 3 tentatives au total (le 1er appel compte) espacées de 500 ms.
+        # Pour 3 réessais APRÈS le 1er appel, il faudrait max-attempts: 4.
+        max-attempts: 3
+        wait-duration: 500ms
+        ignore-exceptions: # inutile de réessayer : réponse métier (404) ou circuit déjà ouvert
+          - tn.fst.foyer.reservation.exception.RessourceIntrouvableException
+          - io.github.resilience4j.circuitbreaker.CallNotPermittedException
+    instances:
+      chambreService:
+        base-config: default
+      etudiantService:
+        base-config: default
+  circuitbreaker:
+    configs:
+      default:
+        sliding-window-type: COUNT_BASED
+        sliding-window-size: 10 # taux d'échec calculé sur les 10 derniers appels...
+        minimum-number-of-calls: 5 # ...dès 5 appels
+        failure-rate-threshold: 50 # OPEN si au moins 50 % d'échecs
+        slow-call-duration-threshold: 3s # un appel de plus de 3 s est "lent"...
+        slow-call-rate-threshold: 50 # ...et 50 % d'appels lents ouvrent aussi le circuit
+        wait-duration-in-open-state: 10s # OPEN : appels refusés pendant 10 s, repli immédiat
+        permitted-number-of-calls-in-half-open-state: 3 # HALF_OPEN : 3 appels d'essai décident CLOSED ou OPEN
+        automatic-transition-from-open-to-half-open-enabled: true
+        register-health-indicator: true
+        ignore-exceptions: # une chambre inexistante (404) n'est pas une panne du service
+          - tn.fst.foyer.reservation.exception.RessourceIntrouvableException
+    instances:
+      chambreService:
+        base-config: default
+      etudiantService:
+        base-config: default
+  ratelimiter:
+    instances:
+      reservationApi:
+        limit-for-period: 5 # 5 requêtes...
+        limit-refresh-period: 1s # ...par seconde
+        timeout-duration: 0s # au-delà : refus immédiat (HTTP 429) au lieu de faire attendre
+        register-health-indicator: true

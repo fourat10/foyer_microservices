@@ -1,0 +1,25 @@
+# Mode "tout dans Docker" (profil apps) : Prometheus découvre les instances dans Eureka,
+# y compris les 2 instances de chambre-service, sans liste d'adresses à tenir à jour.
+global:
+  scrape_interval: 5s
+  evaluation_interval: 5s
+
+scrape_configs:
+  - job_name: foyer-microservices
+    metrics_path: /actuator/prometheus
+    eureka_sd_configs:
+      - server: http://eureka-server:8761/eureka
+        refresh_interval: 10s
+    relabel_configs:
+      - source_labels: [__meta_eureka_app_name]
+        target_label: service
+        action: replace
+        regex: (.*)
+        replacement: ${1}
+  - job_name: infrastructure
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["config-server:8888"]
+        labels: { service: config-server }
+      - targets: ["eureka-server:8761"]
+        labels: { service: eureka-server }

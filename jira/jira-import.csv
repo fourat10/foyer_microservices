@@ -1,0 +1,185 @@
+"Issue Id","Parent","Issue Type","Summary","Description","Priority","Labels","Story Points","Sprint","Status","Epic Name"
+"1","","Epic","Infrastructure Spring Cloud : Config Server, Eureka, API Gateway","Mettre en place le socle Spring Cloud : configuration centralisée, découverte des services et point d'entrée unique.","High","infrastructure","","Sprint 1","Done","Infrastructure Spring Cloud : Config Server, Eureka, API Gateway"
+"2","","Epic","Microservices métier : universités, foyers, blocs, chambres, étudiants","Découper le cahier des charges du foyer en services autonomes, chacun avec sa propre base MySQL.","High","metier","","Sprint 1","Done","Microservices métier : universités, foyers, blocs, chambres, étudiants"
+"3","","Epic","Communication synchrone et équilibrage de charge","Appels REST synchrones entre microservices (OpenFeign) et répartition entre plusieurs instances.","High","communication","","Sprint 2","Done","Communication synchrone et équilibrage de charge"
+"4","","Epic","Résilience avec Resilience4j","Retry, Circuit Breaker, Rate Limiter et méthodes de repli ; gestion des 5 types de défaillances de l'énoncé.","High","resilience","","Sprint 2","Done","Résilience avec Resilience4j"
+"5","","Epic","Observabilité : Micrometer, Prometheus, Grafana, Zipkin","Surveiller l'architecture : métriques, tableaux de bord et traces distribuées.","High","observabilite","","Sprint 2","Done","Observabilité : Micrometer, Prometheus, Grafana, Zipkin"
+"6","","Epic","CQRS et Event Sourcing des réservations avec Axon","Séparer écriture (commandes, agrégat, événements dans Axon Server) et lecture (projection MySQL, requêtes).","High","cqrs","","Sprint 3","Done","CQRS et Event Sourcing des réservations avec Axon"
+"7","","Epic","Qualité, documentation et démonstration","Tests, Swagger, Postman, Docker Compose, scripts de démarrage et scénario de démonstration.","High","qualite","","Sprint 3","Done","Qualité, documentation et démonstration"
+"8","1","Task","Projet Maven multi-modules (Spring Boot 3.5, Spring Cloud 2025.0, Axon 4.13)","Créer le projet parent qui fixe les versions compatibles de Spring Boot, Spring Cloud, Axon et springdoc.
+
+Critères d'acceptation :
+* mvn package construit tous les modules
+* Java 17, versions gérées par les BOM Spring Cloud et Axon","Medium","infrastructure","2","Sprint 1","Done",""
+"9","1","Story","Config Server : configuration centralisée dans config-repo","En tant qu'équipe, je veux une seule source de configuration pour tous les microservices.
+
+Critères d'acceptation :
+* Chaque service lit sa configuration au démarrage (spring.config.import=configserver:)
+* application.yml commun + <nom-du-service>.yml par service
+* Le service attend le Config Server (fail-fast + retry)","Medium","infrastructure","3","Sprint 1","Done",""
+"10","1","Story","Eureka Server : enregistrement et découverte des services","En tant que service, je veux trouver les autres services par leur nom, sans adresse codée en dur.
+
+Critères d'acceptation :
+* Toutes les instances visibles sur http://localhost:8761
+* Une instance arrêtée disparaît en moins de 20 s (battement de cœur 5 s)","Medium","infrastructure","2","Sprint 1","Done",""
+"11","1","Story","API Gateway : routage vers les services par leur nom Eureka","En tant que client, je veux un point d'entrée unique (port 8222) qui envoie /api/** au bon service.
+
+Critères d'acceptation :
+* Routes lb://<service> pour les 5 services métier
+* Swagger de tous les services regroupé dans la passerelle","Medium","infrastructure","3","Sprint 1","Done",""
+"12","1","Story","Sécurité de la passerelle : HTTP Basic, rôles USER et ADMIN","En tant que responsable, je veux que seuls les comptes autorisés appellent l'API.
+
+Critères d'acceptation :
+* GET /api/** : USER ou ADMIN
+* POST, PUT, DELETE : ADMIN seulement
+* 401 sans identifiants, 403 avec un rôle insuffisant
+* Mots de passe fournis par variables d'environnement","Medium","infrastructure","3","Sprint 1","Done",""
+"13","2","Story","foyer-service : foyers, blocs et capacité du foyer","En tant que gestionnaire, je veux gérer les foyers et les diviser en blocs.
+
+Critères d'acceptation :
+* CRUD /api/foyers et /api/blocs
+* La somme des capacités des blocs ne dépasse pas celle du foyer (409)
+* Nom de foyer unique, nom de bloc unique dans un foyer","Medium","metier","5","Sprint 1","Done",""
+"14","2","Story","etudiant-service : étudiants et recherche par CIN","En tant que gestionnaire, je veux enregistrer les étudiants et les retrouver par leur CIN.
+
+Critères d'acceptation :
+* CRUD /api/etudiants, GET /api/etudiants/cin/{cin}
+* CIN de 8 chiffres, unique ; date de naissance passée","Medium","metier","3","Sprint 1","Done",""
+"15","2","Story","chambre-service : chambres d'un bloc et capacité du bloc","En tant que gestionnaire, je veux créer les chambres (simple, double, triple) d'un bloc.
+
+Critères d'acceptation :
+* Le bloc est vérifié dans foyer-service avant la création
+* Les places des chambres ne dépassent pas la capacité du bloc (409)
+* Numéro de chambre unique","Medium","metier","5","Sprint 1","Done",""
+"16","2","Story","universite-service : universités et affectation d'un foyer","En tant que gestionnaire, je veux affecter un foyer à une université.
+
+Critères d'acceptation :
+* Le foyer est vérifié dans foyer-service
+* Un foyer n'appartient qu'à une université (409)
+* GET /{id}/details répond même si foyer-service est en panne (mode dégradé)","Medium","metier","3","Sprint 1","Done",""
+"17","2","Task","Une base MySQL par microservice (database per service)","Chaque service possède sa base (universite_db, foyer_db, chambre_db, etudiant_db, reservation_db).
+
+Critères d'acceptation :
+* Aucun service n'accède aux tables d'un autre
+* Les liens entre services passent par des identifiants et des appels REST","Medium","metier","2","Sprint 1","Done",""
+"18","3","Story","Appels synchrones OpenFeign entre microservices","En tant que service, je veux appeler un autre service par une interface Java déclarative.
+
+Critères d'acceptation :
+* Clients Feign : chambre → foyer, université → foyer, réservation → chambre et étudiant
+* Un 404 distant devient une erreur métier (ni réessayée ni comptée comme panne)
+* L'identifiant de trace est propagé (feign-micrometer)","Medium","communication","3","Sprint 2","Done",""
+"19","3","Story","Équilibrage de charge avec Spring Cloud LoadBalancer","En tant qu'exploitant, je veux répartir les appels entre 2 instances de chambre-service.
+
+Critères d'acceptation :
+* chambre-service lancé sur 8093 et 8094
+* Chaque réponse indique l'instance qui a répondu
+* Des appels successifs alternent entre les 2 instances (round robin)","Medium","communication","3","Sprint 2","Done",""
+"20","4","Story","Retry : 3 tentatives espacées de 500 ms (reservation-service.yml)","En tant que service, je veux réessayer automatiquement un appel qui échoue.
+
+Critères d'acceptation :
+* Configuration dans config-repo/reservation-service.yml (Config Server)
+* max-attempts 3, wait-duration 500ms
+* Pas de réessai pour un 404 ni quand le circuit est ouvert","Medium","resilience","2","Sprint 2","Done",""
+"21","4","Story","Circuit Breaker et méthodes de repli","En tant qu'utilisateur, je veux une réponse rapide même quand un service est en panne.
+
+Critères d'acceptation :
+* OPEN à 50 % d'échecs (fenêtre de 10 appels), HALF_OPEN après 10 s
+* Méthode de repli : dernière donnée valide (cache local) ou 503 explicite
+* États visibles dans /actuator/circuitbreakers","Medium","resilience","5","Sprint 2","Done",""
+"22","4","Story","Rate Limiter : 5 requêtes par seconde","En tant qu'exploitant, je veux protéger le service de réservation contre un excès de requêtes.
+
+Critères d'acceptation :
+* limit-for-period 5, limit-refresh-period 1s, timeout 0
+* Au-delà : HTTP 429 avec Retry-After","Medium","resilience","2","Sprint 2","Done",""
+"23","4","Story","Gérer les 5 types de défaillances de l'énoncé","Disponibilité, temps de réponse, réponses incorrectes, erreurs réseau, dépendances externes.
+
+Critères d'acceptation :
+* Service arrêté : réessais puis repli
+* Latence > 5 s : délai Feign dépassé, réessai, repli
+* Réponse incohérente : rejetée comme une panne
+* URL mal configurée : repli
+* Base de données inaccessible : 503 explicite","Medium","resilience","5","Sprint 2","Done",""
+"24","4","Task","API /api/chaos pour simuler les pannes pendant la démonstration","Activer sur une seule instance de chambre-service une latence, des réponses corrompues ou des erreurs 500.
+
+Critères d'acceptation :
+* PUT /api/chaos?latenceMs=&reponsesCorrompues=&erreurServeur=
+* DELETE /api/chaos pour revenir à la normale
+* Désactivable par chaos.enabled=false","Medium","resilience","2","Sprint 2","Done",""
+"25","5","Story","Métriques Micrometer exposées à Prometheus","En tant qu'exploitant, je veux collecter les métriques de chaque instance.
+
+Critères d'acceptation :
+* /actuator/prometheus sur chaque application
+* Prometheus relève les 9 instances toutes les 5 s
+* Métriques HTTP, JVM et Resilience4j","Medium","observabilite","3","Sprint 2","Done",""
+"26","5","Story","Tableau de bord Grafana provisionné","En tant qu'exploitant, je veux visualiser la santé et la résilience de l'architecture.
+
+Critères d'acceptation :
+* Instances UP/DOWN, requêtes/s, latence p95, erreurs
+* État et taux d'échec des circuit breakers, retry, rate limiter
+* Source de données et tableau créés automatiquement au démarrage","Medium","observabilite","3","Sprint 2","Done",""
+"27","5","Story","Traçabilité distribuée avec Zipkin (Micrometer Tracing)","En tant que développeur, je veux suivre une requête de la passerelle jusqu'aux services appelés.
+
+Critères d'acceptation :
+* 100 % des requêtes tracées en démonstration
+* traceId et spanId dans chaque ligne de log
+* Une réservation montre passerelle → réservation → chambre et étudiant dans Zipkin","Medium","observabilite","2","Sprint 2","Done",""
+"28","6","Task","Axon Server dans Docker et configuration Axon (Jackson, MySQL)","Event store et bus de messages dans un conteneur Axon Server ; vue de lecture et jetons dans MySQL.
+
+Critères d'acceptation :
+* Axon Server sur 8024 (interface) et 8124 (gRPC)
+* Sérialisation JSON (Jackson) des messages","Medium","cqrs","2","Sprint 3","Done",""
+"29","6","Story","Commandes, événements et requêtes de la réservation","Définir les messages : ReserverPlace, AnnulerPlace, ReservationCreee, EtudiantAjoute, EtudiantRetire, requêtes.
+
+Critères d'acceptation :
+* Messages immuables (records Java)
+* @TargetAggregateIdentifier sur les commandes","Medium","cqrs","3","Sprint 3","Done",""
+"30","6","Story","Agrégat Réservation : règles métier et event sourcing","En tant que gestionnaire, je veux qu'une chambre ne dépasse jamais sa capacité.
+
+Critères d'acceptation :
+* Création au premier étudiant (CREATE_IF_MISSING)
+* Chambre complète refusée (code CHAMBRE_COMPLETE)
+* Même étudiant deux fois refusé (DEJA_RESERVEE)
+* État modifié seulement dans les @EventSourcingHandler","Medium","cqrs","5","Sprint 3","Done",""
+"31","6","Story","Projection MySQL avec @EventHandler et @QueryHandler","Mettre à jour la vue de lecture à partir des événements et répondre aux requêtes.
+
+Critères d'acceptation :
+* Vue reservation_vue mise à jour par les événements
+* Requêtes par id, par étudiant, par année, par chambre
+* Position des événements traités conservée (token_entry)","Medium","cqrs","5","Sprint 3","Done",""
+"32","6","Story","API REST des commandes et des requêtes (CommandGateway, QueryGateway)","Exposer l'écriture et la lecture des réservations.
+
+Critères d'acceptation :
+* POST /api/reservations et DELETE /api/reservations/{id}/etudiants/{cin}
+* GET /api/reservations, /{id}, /chambres/{id}/disponibilite
+* Un étudiant n'a qu'une chambre par année (vérifié dans la vue)","Medium","cqrs","3","Sprint 3","Done",""
+"33","6","Story","Historique des événements et reconstruction de la vue","Montrer l'event sourcing : relire les événements et reconstruire la vue.
+
+Critères d'acceptation :
+* GET /api/reservations/{id}/evenements lit l'event store
+* POST /api/reservations/projections/rejouer vide puis reconstruit la vue","Medium","cqrs","3","Sprint 3","Done",""
+"34","6","Task","Tests de l'agrégat avec AggregateTestFixture","Tester les règles métier sans Spring ni Axon Server : given(événements) when(commande) expect(événements).
+
+Critères d'acceptation :
+* 7 tests : création, chambre double, chambre complète, doublon, annulation, réouverture, annulation refusée","Medium","cqrs","2","Sprint 3","Done",""
+"35","7","Task","Swagger par service et Swagger regroupé dans la passerelle","Documenter toutes les API.
+
+Critères d'acceptation :
+* /swagger-ui.html sur chaque service
+* http://localhost:8222/swagger-ui.html avec la liste des 5 services","Medium","qualite","2","Sprint 3","Done",""
+"36","7","Task","Collection Postman du scénario de démonstration","Rejouer le scénario complet sans rien taper.
+
+Critères d'acceptation :
+* Données de départ, réservations, pannes, rate limiter, équilibrage
+* Identifiants récupérés automatiquement","Medium","qualite","2","Sprint 3","Done",""
+"37","7","Task","Docker Compose et scripts de démarrage","Démarrer toute l'architecture en une commande.
+
+Critères d'acceptation :
+* docker compose up -d : MySQL, Axon Server, Zipkin, Prometheus, Grafana
+* Profil apps : les 8 applications en conteneurs
+* scripts/start-local.ps1 et stop-local.ps1","Medium","qualite","3","Sprint 3","Done",""
+"38","7","Task","README : architecture, démarrage et scénario de démonstration","Documentation du projet pour l'évaluation.
+
+Critères d'acceptation :
+* Schéma d'architecture
+* Démarrage pas à pas
+* Scénario de démonstration et questions de cours","Medium","qualite","2","Sprint 3","Done",""

@@ -1,0 +1,1057 @@
+{
+  "info": {
+    "name": "Foyer microservices - scénario de démonstration",
+    "description": "Tous les appels passent par la passerelle (http://localhost:8222, compte admin / admin123), sauf l'API /api/chaos et l'actuator, appelés directement sur le port d'une instance.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "basic",
+    "basic": [
+      {
+        "key": "username",
+        "value": "admin",
+        "type": "string"
+      },
+      {
+        "key": "password",
+        "value": "admin123",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "gateway",
+      "value": "http://localhost:8222"
+    },
+    {
+      "key": "chambre1",
+      "value": "http://localhost:8093"
+    },
+    {
+      "key": "chambre2",
+      "value": "http://localhost:8094"
+    },
+    {
+      "key": "reservation",
+      "value": "http://localhost:8096"
+    },
+    {
+      "key": "cin1",
+      "value": "11111111"
+    },
+    {
+      "key": "cin2",
+      "value": "22222222"
+    },
+    {
+      "key": "cin3",
+      "value": "33333333"
+    },
+    {
+      "key": "idFoyer",
+      "value": ""
+    },
+    {
+      "key": "idBloc",
+      "value": ""
+    },
+    {
+      "key": "idChambre",
+      "value": ""
+    },
+    {
+      "key": "idUniversite",
+      "value": ""
+    },
+    {
+      "key": "reservationId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "0. Vérifications",
+      "item": [
+        {
+          "name": "Instances enregistrées dans Eureka",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "http://localhost:8761/eureka/apps",
+            "description": "Accept: application/json pour une réponse JSON.",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Santé de la passerelle",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gateway}}/actuator/health",
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "1. Données de départ",
+      "item": [
+        {
+          "name": "Créer un foyer",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gateway}}/api/foyers",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nomFoyer\": \"Foyer El Manar\",\n  \"capaciteFoyer\": 300\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('idFoyer', pm.response.json().idFoyer);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ajouter le bloc A au foyer",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gateway}}/api/foyers/{{idFoyer}}/blocs",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nomBloc\": \"A\",\n  \"capaciteBloc\": 100\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('idBloc', pm.response.json().idBloc);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Bloc trop grand pour le foyer (409)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gateway}}/api/foyers/{{idFoyer}}/blocs",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nomBloc\": \"B\",\n  \"capaciteBloc\": 500\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 409', () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Créer une chambre double (bloc vérifié dans foyer-service)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gateway}}/api/chambres",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"numeroChambre\": 101,\n  \"typeChambre\": \"DOUBLE\",\n  \"idBloc\": \"{{idBloc}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('idChambre', pm.response.json().idChambre);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Chambre dans un bloc inexistant (404)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gateway}}/api/chambres",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"numeroChambre\": 999,\n  \"typeChambre\": \"SIMPLE\",\n  \"idBloc\": 9999\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Créer une université",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gateway}}/api/universites",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nomUniversite\": \"Université de Tunis El Manar\",\n  \"adresse\": \"Campus universitaire, Tunis\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('idUniversite', pm.response.json().idUniversite);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Affecter le foyer à l'université",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": "{{gateway}}/api/universites/{{idUniversite}}/foyer/{{idFoyer}}",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Université et son foyer",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gateway}}/api/universites/{{idUniversite}}/details",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Créer l'étudiant 11111111",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gateway}}/api/etudiants",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nomEtudiant\": \"Ben Ali\",\n  \"prenomEtudiant\": \"Amine\",\n  \"cin\": \"11111111\",\n  \"ecole\": \"FST\",\n  \"dateNaissance\": \"2003-05-14\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Créer l'étudiant 22222222",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gateway}}/api/etudiants",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nomEtudiant\": \"Trabelsi\",\n  \"prenomEtudiant\": \"Sarra\",\n  \"cin\": \"22222222\",\n  \"ecole\": \"FST\",\n  \"dateNaissance\": \"2003-05-14\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Créer l'étudiant 33333333",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gateway}}/api/etudiants",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nomEtudiant\": \"Gharbi\",\n  \"prenomEtudiant\": \"Youssef\",\n  \"cin\": \"33333333\",\n  \"ecole\": \"FST\",\n  \"dateNaissance\": \"2003-05-14\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2. Réservations (CQRS)",
+      "item": [
+        {
+          "name": "Réserver : étudiant 1 (crée la réservation)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gateway}}/api/reservations",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idChambre\": \"{{idChambre}}\",\n  \"cinEtudiant\": \"{{cin1}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('reservationId', pm.response.json().reservationId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Réserver : étudiant 2 (chambre double complète)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gateway}}/api/reservations",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idChambre\": \"{{idChambre}}\",\n  \"cinEtudiant\": \"{{cin2}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Réserver : étudiant 3, chambre complète (409)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gateway}}/api/reservations",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idChambre\": \"{{idChambre}}\",\n  \"cinEtudiant\": \"{{cin3}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 409', () => pm.response.to.have.status(409));",
+                  "pm.test('code CHAMBRE_COMPLETE', () => pm.expect(pm.response.json().code).to.eql('CHAMBRE_COMPLETE'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Lire la réservation (vue MySQL)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gateway}}/api/reservations/{{reservationId}}",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Historique : événements dans Axon Server",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gateway}}/api/reservations/{{reservationId}}/evenements",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Réservations de l'étudiant 1",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gateway}}/api/reservations?cin={{cin1}}",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Places restantes de la chambre",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gateway}}/api/reservations/chambres/{{idChambre}}/disponibilite",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Annuler la place de l'étudiant 2",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{gateway}}/api/reservations/{{reservationId}}/etudiants/{{cin2}}",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reconstruire la vue en rejouant les événements",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{gateway}}/api/reservations/projections/rejouer",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 202', () => pm.response.to.have.status(202));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3. Sécurité de la passerelle",
+      "item": [
+        {
+          "name": "Sans identifiants (401)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gateway}}/api/foyers",
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Compte USER en lecture (200)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gateway}}/api/foyers",
+            "description": "",
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "etudiant",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "user123",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Compte USER en écriture (403)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gateway}}/api/foyers",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nomFoyer\": \"Interdit\",\n  \"capaciteFoyer\": 10\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "etudiant",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "user123",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "4. Équilibrage de charge (2 instances de chambre-service)",
+      "item": [
+        {
+          "name": "Chambre via la passerelle (champ instance : 8093 puis 8094)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gateway}}/api/chambres/{{idChambre}}",
+            "description": "Envoyer plusieurs fois : la passerelle alterne entre les 2 instances."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Disponibilité via reservation-service (servieParInstance alterne)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gateway}}/api/reservations/chambres/{{idChambre}}/disponibilite",
+            "description": "Appel Feign de reservation-service vers chambre-service, réparti par LoadBalancer."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "5. Pannes simulées (résilience)",
+      "item": [
+        {
+          "name": "Latence de 7 s sur l'instance 8093",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": "{{chambre1}}/api/chaos?latenceMs=7000",
+            "description": "Délai Feign de 5 s dépassé : Retry passe sur l'instance 8094.",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Réponses corrompues sur l'instance 8093",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": "{{chambre1}}/api/chaos?reponsesCorrompues=true",
+            "description": "Réponse incohérente rejetée puis réessayée.",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Erreur 500 sur l'instance 8093",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": "{{chambre1}}/api/chaos?erreurServeur=true",
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Erreur 500 sur l'instance 8094",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": "{{chambre2}}/api/chaos?erreurServeur=true",
+            "description": "Les 2 instances en panne : repli sur le cache local, circuit OPEN.",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Disponibilité pendant la panne (repli)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gateway}}/api/reservations/chambres/{{idChambre}}/disponibilite",
+            "description": "source = cache local (repli) tant que chambre-service est en panne."
+          }
+        },
+        {
+          "name": "État des circuit breakers",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{reservation}}/actuator/circuitbreakers",
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Derniers événements des circuit breakers",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{reservation}}/actuator/circuitbreakerevents",
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Remettre le circuit chambreService à CLOSED (entre deux démonstrations)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{reservation}}/actuator/circuitbreakers/chambreService",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"updateState\": \"CLOSE\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Fin de panne : instance 8093",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{chambre1}}/api/chaos",
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Fin de panne : instance 8094",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{chambre2}}/api/chaos",
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Rate limiter (5 requêtes par seconde)",
+      "item": [
+        {
+          "name": "Disponibilité : lancer avec le Runner, 10 itérations, délai 0",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gateway}}/api/reservations/chambres/{{idChambre}}/disponibilite",
+            "description": "Au-delà de 5 requêtes dans la même seconde : HTTP 429. Version parallèle : scripts\\demo-rate-limiter.ps1"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 ou 429', () => pm.expect(pm.response.code).to.be.oneOf([200, 429]));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "7. Observabilité",
+      "item": [
+        {
+          "name": "Métriques Prometheus de reservation-service",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{reservation}}/actuator/prometheus",
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Cibles Prometheus",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "http://localhost:9091/api/v1/targets",
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Traces Zipkin de reservation-service",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "http://localhost:9411/api/v2/traces?serviceName=reservation-service&limit=5",
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

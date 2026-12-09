@@ -19,6 +19,14 @@
 
     <!-- Infrastructure Spring Cloud, puis les services métier -->
     <modules>
+        <module>config-server</module>
+        <module>eureka-server</module>
+        <module>api-gateway</module>
+        <module>universite-service</module>
+        <module>foyer-service</module>
+        <module>chambre-service</module>
+        <module>etudiant-service</module>
+        <module>reservation-service</module>
     </modules>
 
     <properties>
