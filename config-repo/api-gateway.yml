@@ -1,0 +1,86 @@
+server:
+  port: 8222
+
+spring:
+  cloud:
+    gateway:
+      server:
+        webflux:
+          routes:
+            # lb://<nom-eureka> : l'adresse est demandée à Eureka, la charge est répartie entre les instances
+            - id: universite-service
+              uri: lb://universite-service
+              predicates:
+                - Path=/api/universites/**
+            - id: foyer-service
+              uri: lb://foyer-service
+              predicates:
+                - Path=/api/foyers/**,/api/blocs/**
+            - id: chambre-service
+              uri: lb://chambre-service
+              predicates:
+                - Path=/api/chambres/**
+            - id: etudiant-service
+              uri: lb://etudiant-service
+              predicates:
+                - Path=/api/etudiants/**
+            - id: reservation-service
+              uri: lb://reservation-service
+              predicates:
+                - Path=/api/reservations/**
+            # Documentation OpenAPI de chaque service, regroupée dans le Swagger de la passerelle
+            - id: docs-universite-service
+              uri: lb://universite-service
+              predicates:
+                - Path=/docs/universite-service/v3/api-docs
+              filters:
+                - SetPath=/v3/api-docs
+            - id: docs-foyer-service
+              uri: lb://foyer-service
+              predicates:
+                - Path=/docs/foyer-service/v3/api-docs
+              filters:
+                - SetPath=/v3/api-docs
+            - id: docs-chambre-service
+              uri: lb://chambre-service
+              predicates:
+                - Path=/docs/chambre-service/v3/api-docs
+              filters:
+                - SetPath=/v3/api-docs
+            - id: docs-etudiant-service
+              uri: lb://etudiant-service
+              predicates:
+                - Path=/docs/etudiant-service/v3/api-docs
+              filters:
+                - SetPath=/v3/api-docs
+            - id: docs-reservation-service
+              uri: lb://reservation-service
+              predicates:
+                - Path=/docs/reservation-service/v3/api-docs
+              filters:
+                - SetPath=/v3/api-docs
+
+# Comptes de l'API (HTTP Basic). Mots de passe de développement : à fournir par variables d'environnement ailleurs.
+gateway:
+  security:
+    users:
+      - username: admin
+        password: ${GATEWAY_ADMIN_PASSWORD:admin123}
+        roles: [ADMIN]
+      - username: etudiant
+        password: ${GATEWAY_USER_PASSWORD:user123}
+        roles: [USER]
+
+springdoc:
+  swagger-ui:
+    urls:
+      - name: universite-service
+        url: /docs/universite-service/v3/api-docs
+      - name: foyer-service
+        url: /docs/foyer-service/v3/api-docs
+      - name: chambre-service
+        url: /docs/chambre-service/v3/api-docs
+      - name: etudiant-service
+        url: /docs/etudiant-service/v3/api-docs
+      - name: reservation-service
+        url: /docs/reservation-service/v3/api-docs
