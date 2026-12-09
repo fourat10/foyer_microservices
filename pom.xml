@@ -19,6 +19,7 @@
 
     <!-- Infrastructure Spring Cloud, puis les services métier -->
     <modules>
+        <module>config-server</module>
     </modules>
 
     <properties>
