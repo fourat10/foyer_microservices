@@ -1,0 +1,27 @@
+server:
+  port: 8761
+
+spring:
+  application:
+    name: eureka-server
+
+eureka:
+  instance:
+    hostname: ${EUREKA_HOSTNAME:localhost}
+  client:
+    register-with-eureka: false # le serveur ne s'enregistre pas auprès de lui-même
+    fetch-registry: false
+  server:
+    # Développement : retirer rapidement une instance arrêtée (démonstration des pannes).
+    # En production, l'auto-préservation protège contre une coupure réseau passagère.
+    enable-self-preservation: false
+    eviction-interval-timer-in-ms: 5000
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  metrics:
+    tags:
+      application: ${spring.application.name}
