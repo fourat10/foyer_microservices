@@ -1,0 +1,7 @@
+server:
+  port: 8092
+
+spring:
+  datasource:
+    # Base propre à ce service (database per service) : aucun autre service n'y accède
+    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3307}/foyer_db?createDatabaseIfNotExist=true&serverTimezone=UTC
