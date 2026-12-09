@@ -297,16 +297,24 @@ Le scénario complet (41 requêtes avec leurs vérifications) est dans `postman/
 
 ## 13. Jira et Git
 
-Import Jira (Jira Cloud) :
+Import Jira (Jira Cloud, espace Scrum géré par l'équipe ; procédure vérifiée) :
 
-1. Créer un projet **Scrum** vide avec la clé **FMS** (les tickets deviennent FMS-1 à FMS-38, comme dans les commits).
-2. Importer `jira/jira-import.csv` : menu des tickets « Importer des tickets depuis un CSV » (ou, en administrateur,
-   Paramètres, Système, Importation de système externe, CSV), encodage UTF-8, séparateur virgule.
-3. Associer les colonnes : Issue Id vers Issue ID, Parent vers Parent, Issue Type, Summary, Description, Priority,
-   Labels, Story Points vers Story point estimate, Sprint, Status (valeur Done vers Terminé si Jira est en français),
-   Epic Name (si le champ existe, sinon l'ignorer).
-4. Pour lier les commits aux tickets : installer « GitHub for Jira » et connecter le dépôt ; les clés FMS-xx des
-   messages de commit apparaissent dans les tickets.
+1. Créer un espace **Scrum** vide avec la clé **FMS**, sans tickets d'exemple. L'importeur crée les lignes dans l'ordre
+   du fichier (les 7 epics d'abord) : les tickets deviennent FMS-1 à FMS-38, comme dans les commits.
+2. Créer les sprints dans le backlog (FMS Sprint 1 à 3) et relever leurs ID dans
+   `https://<site>.atlassian.net/rest/agile/1.0/board/<id du tableau>/sprint`. L'importeur n'accepte que l'ID d'un
+   sprint existant (avec un nom, le champ reste vide) : remplacer « Sprint 1 », « Sprint 2 » et « Sprint 3 » de la
+   colonne Sprint par ces ID. Les epics ne sont dans aucun sprint.
+3. Filtres, Rechercher des tickets, menu « ••• », « Importer des tickets depuis un fichier CSV » : encodage UTF-8,
+   délimiteur virgule.
+4. Associer les colonnes : Issue Id vers ID de ticket, Parent vers Parent, Issue Type vers Type de ticket (valeur Task
+   vers Tâche), Summary vers Résumé, Description, Labels vers Étiquettes, Story Points vers Story point estimate,
+   Sprint vers Sprint ; ne pas associer Epic Name. Dans un espace géré par l'équipe, cet importeur ne propose ni
+   Priority ni Status : les tickets arrivent « À faire » dans leur sprint. Cliquer sur Valider avant d'importer.
+5. Dérouler chaque sprint : le démarrer, passer ses tickets à Terminé, le terminer (rapport de sprint, vélocité) ;
+   passer enfin les epics à Terminé.
+6. Pour lier les commits aux tickets : installer « GitHub for Jira » et connecter le dépôt ; les clés FMS-xx des
+   messages de commit apparaissent dans l'onglet Développement des tickets.
 
 Git : une branche `develop`, une branche par epic (`feature/FMS-1-...`) fusionnée avec `--no-ff`, chaque commit
 préfixé par ses tickets, version `v1.0.0` sur `main`.
